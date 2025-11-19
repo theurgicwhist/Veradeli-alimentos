@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Veradeli Alimentos — Simulador de Padaria</title>
+<style>
+  :root{
+    --bg:#071027; --card:#081226; --accent:#f59e0b; --muted:#94a3b8; --text:#e6eef8;
+  }
+  *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{margin:0;background:linear-gradient(180deg,#061021 0%, #071026 100%);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .wrap{width:100%;max-width:1000px;}
+  header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  .logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#f97316);display:flex;align-items:center;justify-content:center;font-weight:800;color:#082032;font-size:20px}
+  h1{margin:0;font-size:20px}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+  .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,.6)}
+  .hud{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .stat{padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);min-width:110px}
+  .stat .label{font-size:12px;color:var(--muted)}
+  .stat .value{font-size:16px;font-weight:700}
+  .week{font-size:14px;margin-bottom:8px}
+  .scenario{min-height:120px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+  .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  button.opt{padding:10px;border-radius:8px;border:0;background:linear-gradient(180deg,#06243a,#0b1530);color:var(--text);cursor:pointer;box-shadow:0 4px 14px rgba(2,6,23,.5)}
+  button.opt:hover{transform:translateY(-3px)}
+  .log{max-height:260px;overflow:auto;padding:8px;font-size:13px;color:var(--muted);background:rgba(0,0,0,0.12);border-radius:8px}
+  footer{margin-top:10px;color:var(--muted);font-size:13px}
+  .big{font-size:18px;font-weight:800}
+  .meter{height:10px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden}
+  .meter > i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#60a5fa)}
+  .center{display:flex;align-items:center;justify-content:center;flex-direction:column}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  .btn{padding:8px 12px;border-radius:8px;border:0;background:var(--accent);color:#082032;font-weight:700;cursor:pointer}
+  .muted{color:var(--muted);font-size:13px}
+  .brandline{font-size:13px;color:var(--muted)}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr;}.logo{width:52px;height:52px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">V</div>
+    <div>
+      <h1>Veradeli Alimentos — Simulador de Padaria</h1>
+      <div class="brandline">Treine decisões financeiras para sua padaria por 12 semanas.</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="hud">
+        <div class="stat">
+          <div class="label">Semana</div>
+          <div class="value" id="week">1 / 12</div>
+        </div>
+        <div class="stat">
+          <div class="label">Caixa (R$)</div>
+          <div class="value big" id="cash">5.000</div>
+        </div>
+        <div class="stat">
+          <div class="label">Vendas base/sem</div>
+          <div class="value" id="baseSales">120</div>
+        </div>
+        <div class="stat">
+          <div class="label">Reputação</div>
+          <div class="value" id="rep">70</div>
+        </div>
+        <div class="stat">
+          <div class="label">Qualidade</div>
+          <div class="value" id="quality">75</div>
+        </div>
+      </div>
+
+      <div class="week">Decisão da semana</div>
+      <div class="scenario card" id="scenario">
+        <div id="scenarioText" style="font-weight:700">Bem-vindo, gerente da Veradeli! Sua padaria abre com R$5.000 de caixa.</div>
+        <div class="muted" id="subText">Clique em uma opção para aplicar a decisão.</div>
+      </div>
+
+      <div class="options" id="options">
+        <!-- buttons gerados pelo JS -->
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="nextTurn" disabled>Próxima Semana</button>
+        <button class="btn" id="restart" style="background:#334155">Reiniciar</button>
+        <button class="btn" id="save" style="background:#1f2937">Baixar save</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="muted">Eventos recentes</div>
+        <div class="log" id="log"></div>
+      </div>
+
+    </div>
+
+    <aside class="card">
+      <div class="topbar">
+        <div>
+          <div class="muted">Resumo Rápido</div>
+          <div style="font-weight:800;font-size:18px">Veradeli — Padaria do Bairro</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Rodada</div>
+          <div id="roundShort">1</div>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.04);margin:12px 0"/>
+
+      <div>
+        <div class="muted">Projeção de vendas</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <div style="flex:1">
+            <div class="muted">Clientes estimados</div>
+            <div id="estClients" style="font-weight:700">120</div>
+          </div>
+          <div style="flex:1">
+            <div class="muted">Ticket médio</div>
+            <div id="ticket" style="font-weight:700">R$ 8,00</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="muted">Indicadores</div>
+          <div style="margin-top:8px">
+            <div style="font-size:13px">Higiene</div>
+            <div class="meter" style="margin-bottom:8px"><i id="meterH" style="width:80%"></i></div>
+            <div style="font-size:13px">Atendimento</div>
+            <div class="meter" style="margin-bottom:8px"><i id="meterA" style="width:75%"></i></div>
+            <div style="font-size:13px">Preço justo</div>
+            <div class="meter"><i id="meterP" style="width:60%"></i></div>
+          </div>
+        </div>
+
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.04);margin:12px 0"/>
+      <div>
+        <div class="muted">Como usar</div>
+        <ul style="padding-left:18px;margin:8px 0;color:var(--muted);font-size:13px">
+          <li>Escolha uma opção por semana.</li>
+          <li>Observe caixa e reputação.</li>
+          <li>Eventos aleatórios mudam o cenário.</li>
+        </ul>
+      </div>
+
+      <footer>
+        <div class="muted">Abra o arquivo `index.html` no navegador para jogar. Para publicar, envie para o GitHub Pages.</div>
+      </footer>
+    </aside>
+  </div>
+</div>
+
+<script>
+/* --- Game state --- */
+const state = {
+  week: 1,
+  weeksTotal: 12,
+  cash: 5000,
+  baseSales: 120,
+  reputation: 70, // 0-100
+  quality: 75,    // 0-100
+  ticket: 8.0,
+  log: [],
+  pendingAction: null
+};
+
+const $ = id => document.getElementById(id);
+const rand = (min,max) => Math.floor(Math.random()*(max-min+1))+min;
+
+const scenarios = [
+  {
+    id:'flour',
+    title:'Preço da farinha subiu 12%.',
+    options:[
+      {text:'Aumentar o preço dos pães (+10% preço)', effect: (s)=>{ s.ticket *= 1.10; s.reputation -= 5; }},
+      {text:'Reduzir tamanho dos pães (-8% custo)', effect: (s)=>{ s.quality -= 7; s.baseSales *= 0.95; }},
+      {text:'Absorver custo (sem mudança de preço)', effect: (s)=>{ s.cash -= 400; }},
+      {text:'Buscar fornecedor alternativo (custo único R$600)', effect: (s)=>{ s.cash -= 600; s.quality += 5; s.reputation += 3; }},
+    ]
+  },
+  {
+    id:'baker',
+    title:'Padeiro principal pede aumento de 15%.',
+    options:[
+      {text:'Aceitar aumento', effect:(s)=>{ s.cash -= 700; s.reputation += 5; }},
+      {text:'Negociar 8%', effect:(s)=>{ s.cash -= 350; s.reputation += 2; }},
+      {text:'Contratar iniciante (produtividade -15%)', effect:(s)=>{ s.baseSales *= 0.85; s.cash -= 200; s.reputation -= 6; }},
+      {text:'Dar bônus por resultado', effect:(s)=>{ s.cash -= 300; s.reputation += 4; s.quality += 2; }},
+    ]
+  },
+  {
+    id:'promo',
+    title:'Campanha por pão integral. Quer investir em marketing?',
+    options:[
+      {text:'Investir R$300 (baixo)', effect:(s)=>{ s.cash -= 300; s.baseSales *= 1.08; s.reputation += 2; }},
+      {text:'Investir R$900 (alto)', effect:(s)=>{ s.cash -= 900; s.baseSales *= 1.20; s.reputation += 6; }},
+      {text:'Não investir', effect:(s)=>{ }},
+      {text:'Parceria com academia (troca)', effect:(s)=>{ s.baseSales *= 1.10; s.reputation += 3; }},
+    ]
+  },
+  {
+    id:'oven',
+    title:'O forno quebrou de madrugada.',
+    options:[
+      {text:'Reparar rápido (R$800)', effect:(s)=>{ s.cash -= 800; }},
+      {text:'Alugar forno (R$250/sem por 2 semanas)', effect:(s)=>{ s.cash -= 250; s.baseSales *= 0.95; }},
+      {text:'Operar com fogão reduzido (vendas -25%)', effect:(s)=>{ s.baseSales *= 0.75; s.reputation -= 3; }},
+      {text:'Fechar por 1 dia (reputação -8)', effect:(s)=>{ s.reputation -= 8; }},
+    ]
+  }
+];
+
+function renderHUD(){
+  $('week').innerText = `${state.week} / ${state.weeksTotal}`;
+  $('cash').innerText = Math.max(0, Math.round(state.cash));
+  $('baseSales').innerText = Math.round(state.baseSales);
+  $('rep').innerText = Math.max(0, Math.round(state.reputation));
+  $('quality').innerText = Math.max(0, Math.round(state.quality));
+  $('estClients').innerText = Math.round(state.baseSales);
+  $('ticket').innerText = `R$ ${state.ticket.toFixed(2)}`;
+  $('roundShort').innerText = state.week;
+  $('meterH').style.width = `${Math.max(0, Math.min(100,state.quality))}%`;
+  $('meterA').style.width = `${Math.max(0, Math.min(100,state.reputation))}%`;
+  $('meterP').style.width = `${Math.max(0, Math.min(100, (100 - Math.abs(state.ticket-8)*6))) }%`;
+  $('log').innerHTML = state.log.slice().reverse().map(l => `<div>${l}</div>`).join('');
+}
+
+function pushScenario(){
+  const sce = scenarios[rand(0, scenarios.length-1)];
+  state.pendingAction = sce;
+  $('scenarioText').innerText = sce.title;
+  $('subText').innerText = 'Escolha uma ação:';
+  const optwrap = $('options');
+  optwrap.innerHTML = '';
+  sce.options.forEach((o, idx) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.innerText = o.text;
+    b.onclick = ()=> applyAction(idx);
+    optwrap.appendChild(b);
+  });
+  $('nextTurn').disabled = true;
+}
+
+function applyAction(idx){
+  const sce = state.pendingAction;
+  const opt = sce.options[idx];
+  try{
+    opt.effect(state);
+  }catch(e){}
+  pushLog(`Semana ${state.week}: ${sce.title} -> Você: ${opt.text}`);
+  simulateConsequences(idx);
+  renderHUD();
+  $('nextTurn').disabled = false;
+}
+
+function nextWeek(){
+  if(state.week >= state.weeksTotal){
+    endGame();
+    return;
+  }
+  const demandFactor = 1 + (state.reputation-70)/300 + (state.quality-75)/400;
+  const clients = Math.max(0, Math.round(state.baseSales * demandFactor * (0.9 + Math.random()*0.2)));
+  const revenue = clients * state.ticket;
+  const fixedCosts = 1200;
+  const varCosts = clients * 1.8;
+  state.cash += revenue - fixedCosts - varCosts;
+  pushLog(`Semana ${state.week}: Vendeu ${clients} itens — Receita R$ ${revenue.toFixed(2)} — Custos R$ ${(fixedCosts+varCosts).toFixed(2)}`);
+  if(Math.random() < 0.25){
+    const ev = randomEvent();
+    pushLog(`Evento: ${ev.text}`);
+    ev.effect(state);
+  }
+  state.reputation = Math.max(0, Math.min(100, state.reputation - Math.random()*2));
+  state.quality = Math.max(0, Math.min(100, state.quality - Math.random()*1.2));
+  state.week += 1;
+  renderHUD();
+  pushScenario();
+  if(state.cash <= 0){
+    pushLog('Seu caixa zerou — risco de falência!');
+  }
+}
+
+function randomEvent(){
+  const r = Math.random();
+  if(r < 0.15) return {text:'Fiscalização sanitária: multa leve - R$300', effect:(s)=>{ s.cash -= 300; s.reputation -= 6; }};
+  if(r < 0.30) return {text:'Influenciador elogiou sua padaria — vendas aumentam', effect:(s)=>{ s.baseSales *= 1.18; s.reputation += 8; }};
+  if(r < 0.45) return {text:'Açúcar mais caro — custos sobem', effect:(s)=>{ s.cash -= 200; s.reputation -= 1; }};
+  if(r < 0.60) return {text:'Festa de bairro: semana boa de vendas', effect:(s)=>{ s.baseSales *= 1.25; }};
+  return {text:'Semana calma (sem eventos especiais)', effect:(s)=>{}};
+}
+
+function simulateConsequences(choiceIdx){
+  if(choiceIdx === 0){
+    state.reputation -= rand(0,3);
+  } else if(choiceIdx === 1){
+    state.quality -= rand(1,5);
+  } else if(choiceIdx === 2){
+    state.reputation += rand(0,2);
+  } else {
+    state.reputation += rand(1,4);
+    state.quality += rand(0,3);
+  }
+}
+
+function pushLog(t){
+  state.log.push(`${new Date().toLocaleTimeString()} — ${t}`);
+  if(state.log.length > 200) state.log.shift();
+  renderHUD();
+}
+
+function endGame(){
+  $('scenarioText').innerText = 'Fim do período — Resultado final';
+  $('subText').innerText = 'Veja os resultados e reinicie para jogar novamente.';
+  $('options').innerHTML = '';
+  $('nextTurn').disabled = true;
+  const profit = Math.round(state.cash - 5000);
+  pushLog(`Jogo finalizado. Caixa final: R$ ${Math.round(state.cash)} (Lucro R$ ${profit}) — Reputação ${Math.round(state.reputation)} — Qualidade ${Math.round(state.quality)}`);
+  let verdict = 'Sua padaria sobreviveu e tem boa reputação.';
+  if(state.cash < 2000) verdict = 'Cautela: caixa baixo — reavalie preços e custos.';
+  if(state.cash < 0) verdict = 'Falência — caixa negativo.';
+  $('scenarioText').innerText = verdict;
+}
+
+function restart(){
+  state.week = 1;
+  state.cash = 5000;
+  state.baseSales = 120;
+  state.reputation = 70;
+  state.quality = 75;
+  state.ticket = 8.0;
+  state.log = [];
+  state.pendingAction = null;
+  renderHUD();
+  pushScenario();
+}
+
+function downloadSave(){
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'veradeli_save.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+$('nextTurn').addEventListener('click', nextWeek);
+$('restart').addEventListener('click', restart);
+$('save').addEventListener('click', downloadSave);
+
+renderHUD();
+pushScenario();
+</script>
+</body>
+</html>
